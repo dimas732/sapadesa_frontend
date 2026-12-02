@@ -137,29 +137,35 @@ export default function App() {
     );
   }
 
+ // Jika tombol Lapor Sekarang diklik,
+// tampilkan halaman laporan secara full screen.
+if (isReportModalOpen) {
   return (
-    <div className="min-h-screen w-full bg-[#f8faf9] text-slate-900 flex flex-col">
-      <Navbar
-        onOpenLogin={() => navigateTo('/admin/login')}
-        onOpenReport={() => setIsReportModalOpen(true)}
-      />
-
-      <main className="flex-1 w-full">
-        <HeroSection
-          onCreateReport={() => setIsReportModalOpen(true)}
-          onCheckStatus={() => scrollToSection('lacak-status')}
-        />
-
-        <TrackReportSection />
-        <HowItWorksSection />
-        <AboutSection />
-        <Footer />
-      </main>
-
-      <CreateReportModal
-        isOpen={isReportModalOpen}
-        onClose={() => setIsReportModalOpen(false)}
-      />
-    </div>
+    <CreateReportModal
+      isOpen={true}
+      onClose={() => setIsReportModalOpen(false)}
+    />
   );
 }
+
+// Halaman Beranda
+return (
+  <div className="min-h-screen w-full bg-[#f8faf9] text-slate-900 flex flex-col">
+    <Navbar
+      onOpenLogin={() => navigateTo('/admin/login')}
+      onOpenReport={() => setIsReportModalOpen(true)}
+    />
+
+    <main className="flex-1 w-full">
+      <HeroSection
+        onCreateReport={() => setIsReportModalOpen(true)}
+        onCheckStatus={() => scrollToSection('lacak-status')}
+      />
+
+      <TrackReportSection />
+      <HowItWorksSection />
+      <AboutSection />
+      <Footer />
+    </main>
+  </div>
+);  }
