@@ -1,26 +1,8 @@
 import { useState } from 'react';
+import logo from '../assets/logo-sapadesa.png';
 
 const BRAND = '#1b4d3e';
 const BRAND_DARK = '#13362b';
-
-function LogoMark({ className = '' }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3 10.5 12 3l9 7.5" />
-      <path d="M5 9.5V20h14V9.5" />
-      <path d="M10 20v-5h4v5" />
-    </svg>
-  );
-}
 
 export default function LoginAdminPage({ onLogin }) {
   const [email, setEmail] = useState('');
@@ -74,9 +56,7 @@ export default function LoginAdminPage({ onLogin }) {
           />
 
           <div className="relative flex items-center gap-3">
-            <div className="flex h-[34px] w-[34px] items-center justify-center rounded-lg bg-white/20">
-              <LogoMark className="h-5 w-5 text-white" />
-            </div>
+            <img src={logo} alt="Logo SapaDesa" width="44" height="44" className="h-11 w-11 rounded-xl object-cover" />
             <span className="text-[15px] font-medium text-white/75">Aspirasi untuk desa</span>
           </div>
 
@@ -116,9 +96,7 @@ export default function LoginAdminPage({ onLogin }) {
           <div className="w-full max-w-[330px]">
             {/* Brand ringkas, hanya tampil di layar kecil */}
             <div className="mb-8 flex items-center gap-2.5 md:hidden">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg text-white" style={{ backgroundColor: BRAND }}>
-                <LogoMark className="h-4 w-4" />
-              </div>
+              <img src={logo} alt="Logo SapaDesa" width="36" height="36" className="h-9 w-9 rounded-lg object-cover" />
               <span className="text-sm font-semibold text-[#173c32]">SapaDesa</span>
             </div>
 
