@@ -1,67 +1,107 @@
 export default function HeroSection({ onCreateReport, onCheckStatus }) {
   return (
-    <section
-      id="beranda"
-      className="w-full bg-[#f8faf9] px-4 sm:px-8 pt-12 pb-10 sm:pt-16 sm:pb-12 text-center"
-    >
-      <div className="w-full max-w-4xl mx-auto flex flex-col items-center">
-        {/* Badge Layanan */}
-        <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50/90 border border-emerald-200/70 px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-[#164b34]">
-          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-          <span>Layanan Transparansi &amp; Pengaduan Resmi Desa</span>
-        </div>
+    <section id="beranda" className="w-full pt-5 pb-2 px-4 sm:px-6">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-[#2d5a4c] shadow-md min-h-[430px] sm:min-h-[470px] flex items-center justify-center text-center">
+        {/* Ilustrasi Lanskap Desa & Perbukitan (bisa diganti <img src={heroImg} ... /> dari assets/) */}
+        <svg
+          viewBox="0 0 1200 560"
+          preserveAspectRatio="xMidYMid slice"
+          className="absolute inset-0 h-full w-full object-cover"
+          aria-hidden="true"
+        >
+          {/* Langit hangat */}
+          <defs>
+            <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#d9cbb8" />
+              <stop offset="55%" stopColor="#b9cbb2" />
+              <stop offset="100%" stopColor="#7da389" />
+            </linearGradient>
+            <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#7fa382" />
+              <stop offset="100%" stopColor="#588062" />
+            </linearGradient>
+            <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#4f7c58" />
+              <stop offset="100%" stopColor="#2c4f38" />
+            </linearGradient>
+          </defs>
 
-        {/* Headline Utama */}
-        <h1 className="mt-6 text-4xl sm:text-5xl md:text-[56px] font-extrabold tracking-tight text-slate-900 leading-[1.12]">
-          Sampaikan Aspirasi,
-          <br />
-          Wujudkan Desa{' '}
-          <span className="relative inline-block text-[#164b34]">
-            Transparan
-            <span
-              aria-hidden="true"
-              className="block h-[4px] w-full bg-[#164b34] rounded-full mt-0.5"
-            />
-          </span>
-          .
-        </h1>
+          <rect width="1200" height="560" fill="url(#skyGrad)" />
 
-        {/* Deskripsi Singkat */}
-        <p className="mt-5 max-w-2xl text-sm sm:text-base text-slate-500 leading-relaxed">
-          Wadah resmi pengaduan dan saran warga desa. Sampaikan kendala fasilitas atau usulan
-          pembangunan secara aman, cepat, dan terukur.
-        </p>
+          {/* Gunung & perbukitan kejauhan */}
+          <path
+            d="M0 250 Q 220 140 460 235 T 920 210 T 1200 245 L 1200 560 L 0 560 Z"
+            fill="url(#hillBack)"
+            opacity="0.85"
+          />
+          <path
+            d="M0 315 Q 300 220 620 310 T 1200 285 L 1200 560 L 0 560 Z"
+            fill="url(#hillFront)"
+          />
 
-        {/* Tombol CTA */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={onCreateReport}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-[#164b34] hover:bg-[#113b29] text-white text-sm font-semibold px-6 py-3 transition-colors shadow-xs cursor-pointer"
-          >
-            <svg
-              className="w-4 h-4 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          {/* Siluet pepohonan & rumah kecil desa */}
+          <g fill="#23412d" opacity="0.75">
+            <circle cx="130" cy="310" r="34" />
+            <rect x="126" y="310" width="8" height="36" />
+            <circle cx="1040" cy="295" r="42" />
+            <rect x="1036" y="295" width="8" height="42" />
+            <circle cx="1110" cy="315" r="28" />
+            <rect x="1107" y="315" width="6" height="32" />
+          </g>
+
+          {/* Rumah kecil di lereng */}
+          <g transform="translate(260, 355)">
+            <rect x="0" y="14" width="34" height="20" rx="2" fill="#efe4d2" />
+            <polygon points="-4,14 17,0 38,14" fill="#c96a4b" />
+          </g>
+          <g transform="translate(880, 345)">
+            <rect x="0" y="12" width="30" height="18" rx="2" fill="#efe4d2" />
+            <polygon points="-3,12 15,0 33,12" fill="#c96a4b" />
+          </g>
+
+          {/* Overlay gelap lembut agar teks kontras & mudah dibaca */}
+          <rect width="1200" height="560" fill="#0f241b" opacity="0.42" />
+        </svg>
+
+        {/* Konten Hero */}
+        <div className="relative z-10 mx-auto max-w-3xl px-5 py-10">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#e9f7ee]/95 px-3.5 py-1 text-xs font-semibold text-[#1b4d3e] shadow-sm mb-5">
+            <span className="h-2 w-2 rounded-full bg-[#22a05b]" />
+            Layanan Transparansi &amp; Pengaduan Resmi Desa
+          </div>
+
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.15] drop-shadow-sm">
+            Sampaikan Aspirasi,
+            <br />
+            Wujudkan Desa{' '}
+            <span className="text-[#f7a45c] underline decoration-[#f7a45c]/70 decoration-4 underline-offset-8">
+              Transparan
+            </span>
+          </h1>
+
+          <p className="mx-auto mt-4 max-w-xl text-sm sm:text-base text-slate-100/95 leading-relaxed">
+            Wadah resmi pengaduan dan saran warga desa. Sampaikan kendala fasilitas atau usulan
+            pembangunan secara aman, cepat, dan terukur.
+          </p>
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
+            <button
+              type="button"
+              onClick={onCreateReport}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#f39649] px-5 py-3 text-sm font-semibold text-white shadow-md hover:bg-[#e28437] transition-colors cursor-pointer"
             >
-              <path d="M22 2L11 13" />
-              <path d="M22 2L15 22l-4-9-9-4 20-7z" />
-            </svg>
-            <span>Buat Laporan Sekarang</span>
-          </button>
+              {/* <span>✈</span> */}
+              Buat Laporan Sekarang
+            </button>
 
-          <button
-            type="button"
-            onClick={onCheckStatus}
-            className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold px-6 py-3 transition-colors cursor-pointer"
-          >
-            Cek Status Laporan
-          </button>
+            <button
+              type="button"
+              onClick={onCheckStatus}
+              className="inline-flex items-center justify-center rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#173c32] shadow-md hover:bg-slate-50 transition-colors cursor-pointer"
+            >
+              Cek Status Laporan
+            </button>
+          </div>
         </div>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import logo from '../assets/logo-sapadesa.png';
+import { apiRequest, setAuthSession } from '../services/api';
 
 const BRAND = '#1b4d3e';
 const BRAND_DARK = '#13362b';
@@ -14,22 +15,40 @@ export default function LoginAdminPage({ onLogin }) {
     e.preventDefault();
     if (isLoading) return;
 
-    if (!email.trim() || !password) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
       setErrorMsg('Isi email dan kata sandi terlebih dahulu.');
-      return;
-    }
-
-    if (!onLogin) {
-      setErrorMsg('Login belum terhubung ke server. Coba lagi setelah API siap.');
       return;
     }
 
     setIsLoading(true);
     setErrorMsg('');
     try {
-      await onLogin({ email: email.trim(), password });
+      const res = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: cleanEmail,
+          password,
+        }),
+      });
+
+      const authData = res?.data || res;
+      if (!authData?.token) {
+        throw new Error('Token autentikasi tidak diterima dari server.');
+      }
+
+      setAuthSession({
+        token: authData.token,
+        user: authData.user,
+      });
+
+      if (typeof onLogin === 'function') {
+        await onLogin(authData);
+      }
     } catch (err) {
-      setErrorMsg(err?.message || 'Email atau kata sandi tidak cocok. Periksa lagi lalu coba masuk kembali.');
+      setErrorMsg(
+        err?.message || 'Email atau kata sandi tidak cocok. Periksa lagi lalu coba masuk kembali.'
+      );
     } finally {
       setIsLoading(false);
     }

@@ -6,44 +6,28 @@ const FOOTER_LINKS = [
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-export default function Footer() {
+export default function FooterSection() {
   return (
     <footer className="w-full bg-white border-t border-slate-100">
-      <div className="w-full px-4 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-        {/* Brand + Hak Cipta */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-5 h-5 rounded-md bg-[#164b34] text-white flex items-center justify-center shrink-0">
-            <svg
-              className="w-3 h-3"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-          </div>
-          <span className="text-[11px] font-bold text-slate-900">SapaDesa</span>
-          <span className="text-[11px] text-slate-500">
-            © {CURRENT_YEAR} Hak Cipta Dilindungi
+      <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 sm:px-6 py-5 text-xs text-slate-500">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#eaf5ee] text-[10px] font-bold text-[#1b4d3e]">
+            SD
           </span>
+          <span>© 2026 SapaDesa. Hak Cipta Dilindungi.</span>
         </div>
 
-        {/* Link Footer */}
-        <nav aria-label="Navigasi Footer" className="flex items-center gap-5 text-[11px] text-slate-500">
-          {FOOTER_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="transition-colors hover:text-[#164b34]"
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
+        <div className="flex items-center gap-6">
+          <a href="#tentang" className="hover:text-[#173c32] transition-colors">
+            Kebijakan Privasi
+          </a>
+          <a href="#cara-kerja" className="hover:text-[#173c32] transition-colors">
+            Syarat &amp; Ketentuan
+          </a>
+          <a href="#lacak-status" className="hover:text-[#173c32] transition-colors">
+            Bantuan
+          </a>
+        </div>
       </div>
     </footer>
   );

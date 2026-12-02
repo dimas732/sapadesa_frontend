@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiRequest } from '../services/api';
 
 const CATEGORIES = [
   'Infrastruktur & Fasilitas',
@@ -8,6 +9,7 @@ const CATEGORIES = [
 ];
 
 const INITIAL_FORM = {
+  nik: '',
   reporterName: '',
   category: CATEGORIES[0],
   location: '',
@@ -18,24 +20,26 @@ const INITIAL_FORM = {
 export default function CreateReportModal({ isOpen, onClose, onSubmitted }) {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [errorMsg, setErrorMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [createdTicket, setCreatedTicket] = useState(null);
 
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !submitting) {
         handleClose();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, submitting]);
 
   if (!isOpen) return null;
 
   const handleClose = () => {
+    if (submitting) return;
     setErrorMsg('');
     setCreatedTicket(null);
     setFormData(INITIAL_FORM);
@@ -44,38 +48,69 @@ export default function CreateReportModal({ isOpen, onClose, onSubmitted }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const nextValue = name === 'nik' ? value.replace(/\D/g, '').slice(0, 16) : value;
+    setFormData((prev) => ({ ...prev, [name]: nextValue }));
     if (errorMsg) setErrorMsg('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (
-      !formData.reporterName.trim() ||
-      !formData.location.trim() ||
-      !formData.title.trim() ||
-      !formData.description.trim()
-    ) {
-      setErrorMsg('Mohon lengkapi nama, lokasi, judul, dan detail laporan terlebih dahulu.');
+    const cleanNik = formData.nik.trim();
+    const cleanName = formData.reporterName.trim();
+    const cleanLocation = formData.location.trim();
+    const cleanTitle = formData.title.trim();
+    const cleanDescription = formData.description.trim();
+
+    if (!/^\d{16}$/.test(cleanNik)) {
+      setErrorMsg('NIK wajib diisi dengan 16 digit angka.');
       return;
     }
 
-    const randomNum = Math.floor(100 + Math.random() * 900);
-    const ticket = {
-      code: `SD-2026-${randomNum}`,
-      title: formData.title.trim(),
-      category: formData.category,
-      location: formData.location.trim(),
-      reporterName: formData.reporterName.trim(),
-      status: 'Laporan Diterima',
-      badgeClass: 'bg-sky-100 text-sky-800',
-      updatedAt: 'Baru saja dikirim',
-      note: 'Laporan aspirasi Anda telah diterima dan menunggu verifikasi perangkat desa.',
-    };
+    if (!cleanName || !cleanLocation || !cleanTitle || !cleanDescription) {
+      setErrorMsg('Mohon lengkapi NIK, nama, lokasi, judul, dan detail laporan terlebih dahulu.');
+      return;
+    }
 
-    setCreatedTicket(ticket);
-    onSubmitted?.(ticket);
+    setSubmitting(true);
+    setErrorMsg('');
+
+    try {
+      const res = await apiRequest('/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          nik: cleanNik,
+          nama_lengkap: cleanName,
+          category: formData.category,
+          location: cleanLocation,
+          title: cleanTitle,
+          description: cleanDescription,
+        }),
+      });
+
+      const backendData = res.data || {};
+      const ticket = {
+        id: backendData.id,
+        code: backendData.ticket_code || backendData.ticket_number || '',
+        title: backendData.title || cleanTitle,
+        category: backendData.category || formData.category,
+        location: backendData.location || cleanLocation,
+        reporterName: backendData.reporter_name || cleanName,
+        status: backendData.status || 'Laporan Diterima',
+        badgeClass: 'bg-sky-100 text-sky-800',
+        updatedAt: 'Baru saja dikirim',
+        note:
+          res.message ||
+          'Laporan aspirasi Anda telah diterima dan menunggu verifikasi perangkat desa.',
+      };
+
+      setCreatedTicket(ticket);
+      onSubmitted?.(ticket);
+    } catch (err) {
+      setErrorMsg(err.message || 'Gagal mengirim laporan. Periksa kembali data Anda.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -107,8 +142,9 @@ export default function CreateReportModal({ isOpen, onClose, onSubmitted }) {
           <button
             type="button"
             onClick={handleClose}
+            disabled={submitting}
             aria-label="Tutup modal"
-            className="rounded-lg p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition cursor-pointer"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6L6 18M6 6l12 12" />
@@ -151,12 +187,35 @@ export default function CreateReportModal({ isOpen, onClose, onSubmitted }) {
         ) : (
           <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
             {errorMsg && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
+              <div
+                role="alert"
+                className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700"
+              >
                 {errorMsg}
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="nik"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  NIK (16 Digit)
+                </label>
+                <input
+                  id="nik"
+                  name="nik"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={16}
+                  value={formData.nik}
+                  onChange={handleChange}
+                  placeholder="Contoh: 3578011205980004"
+                  className="w-full rounded-lg bg-slate-100/90 focus:bg-white border border-transparent focus:border-[#164b34] px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#164b34]/15 transition"
+                />
+              </div>
+
               <div>
                 <label
                   htmlFor="reporterName"
@@ -170,32 +229,32 @@ export default function CreateReportModal({ isOpen, onClose, onSubmitted }) {
                   type="text"
                   value={formData.reporterName}
                   onChange={handleChange}
-                  placeholder="Contoh: Budi Santoso"
+                  placeholder="Sesuai data penduduk"
                   className="w-full rounded-lg bg-slate-100/90 focus:bg-white border border-transparent focus:border-[#164b34] px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#164b34]/15 transition"
                 />
               </div>
+            </div>
 
-              <div>
-                <label
-                  htmlFor="category"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
-                  Kategori
-                </label>
-                <select
-                  id="category"
-                  name="category"
-                  value={formData.category}
-                  onChange={handleChange}
-                  className="w-full rounded-lg bg-slate-100/90 focus:bg-white border border-transparent focus:border-[#164b34] px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#164b34]/15 transition"
-                >
-                  {CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div>
+              <label
+                htmlFor="category"
+                className="block text-xs font-semibold text-slate-700 mb-1"
+              >
+                Kategori
+              </label>
+              <select
+                id="category"
+                name="category"
+                value={formData.category}
+                onChange={handleChange}
+                className="w-full rounded-lg bg-slate-100/90 focus:bg-white border border-transparent focus:border-[#164b34] px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#164b34]/15 transition"
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -256,15 +315,17 @@ export default function CreateReportModal({ isOpen, onClose, onSubmitted }) {
               <button
                 type="button"
                 onClick={handleClose}
-                className="w-full sm:w-auto rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold px-4 py-2.5 transition cursor-pointer"
+                disabled={submitting}
+                className="w-full sm:w-auto rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold px-4 py-2.5 disabled:opacity-50 transition cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="w-full sm:w-auto rounded-lg bg-[#164b34] hover:bg-[#113b29] text-white text-xs sm:text-sm font-semibold px-5 py-2.5 transition cursor-pointer"
+                disabled={submitting}
+                className="w-full sm:w-auto rounded-lg bg-[#164b34] hover:bg-[#113b29] text-white text-xs sm:text-sm font-semibold px-5 py-2.5 disabled:opacity-60 transition cursor-pointer"
               >
-                Kirim Laporan
+                {submitting ? 'Mengirim...' : 'Kirim Laporan'}
               </button>
             </div>
           </form>

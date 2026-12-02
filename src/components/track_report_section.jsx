@@ -1,145 +1,119 @@
 import { useState } from 'react';
+import { apiRequest } from '../services/api';
 
-const SAMPLE_TICKETS = {
-  'SD-2026-001': {
-    code: 'SD-2026-001',
-    title: 'Perbaikan Lampu Jalan RT 03',
-    category: 'Infrastruktur & Fasilitas',
-    status: 'Selesai Ditindaklanjuti',
-    badgeClass: 'bg-emerald-100 text-emerald-800',
-    updatedAt: '22 November 2026',
-    note: 'Lampu penerangan jalan umum di RT 03 telah selesai diperbaiki dan berfungsi normal.',
-  },
-  'SD-2026-002': {
-    code: 'SD-2026-002',
-    title: 'Pembersihan Saluran Irigasi Dusun Krajan',
-    category: 'Lingkungan & Pertanian',
-    status: 'Proses Evaluasi',
-    badgeClass: 'bg-amber-100 text-amber-800',
-    updatedAt: '23 November 2026',
-    note: 'Sedang dijadwalkan peninjauan lapangan oleh perangkat desa bersama tim warga.',
-  },
+const STATUS_BADGE = {
+  'Laporan Diterima': 'bg-amber-50 text-amber-800 border-amber-200',
+  'Sedang Diverifikasi': 'bg-sky-50 text-sky-800 border-sky-200',
+  'Dalam Tindak Lanjut': 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  Selesai: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  Ditolak: 'bg-rose-50 text-rose-800 border-rose-200',
 };
 
 export default function TrackReportSection() {
   const [ticketCode, setTicketCode] = useState('');
-  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [report, setReport] = useState(null);
 
-  const handleSearch = (e) => {
+  const handleSearch = async (e) => {
     e.preventDefault();
-    const cleaned = ticketCode.trim().toUpperCase();
+    const code = ticketCode.trim().toUpperCase();
+    setErrorMsg('');
+    setReport(null);
 
-    if (!cleaned) {
-      setResult({
-        type: 'empty',
-        message: 'Silakan masukkan nomor tiket terlebih dahulu, misalnya SD-2026-001.',
-      });
+    if (!code) {
+      setErrorMsg('Masukkan kode tiket terlebih dahulu (contoh: SD-2026-001).');
       return;
     }
 
-    if (SAMPLE_TICKETS[cleaned]) {
-      setResult({
-        type: 'found',
-        data: SAMPLE_TICKETS[cleaned],
-      });
-      return;
+    setLoading(true);
+    try {
+      const res = await apiRequest(`/reports/track/${encodeURIComponent(code)}`);
+      setReport(res?.data || res);
+    } catch (err) {
+      setErrorMsg(err.message || 'Nomor tiket tidak ditemukan.');
+    } finally {
+      setLoading(false);
     }
-
-    setResult({
-      type: 'fallback',
-      data: {
-        code: cleaned,
-        title: 'Pengaduan Warga Desa',
-        category: 'Aspirasi & Layanan Warga',
-        status: 'Laporan Diterima',
-        badgeClass: 'bg-sky-100 text-sky-800',
-        updatedAt: 'Hari ini',
-        note: 'Tiket tercatat di sistem SapaDesa dan menunggu verifikasi perangkat desa.',
-      },
-    });
   };
 
   return (
-    <section
-      id="lacak-status"
-      className="w-full bg-[#f8faf9] px-4 sm:px-8 pt-2 pb-14 sm:pb-16"
-    >
-      <div className="w-full max-w-3xl mx-auto bg-white rounded-2xl border border-slate-100 shadow-[0_8px_30px_rgb(15,23,42,0.04)] px-5 py-8 sm:px-10 sm:py-9 text-center">
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+    <section id="lacak-status" className="relative z-20 px-4 sm:px-6 -mt-10">
+      <div className="mx-auto max-w-3xl rounded-2xl bg-white p-6 sm:p-8 shadow-lg border border-slate-100 text-center">
+        <h2 className="text-xl sm:text-2xl font-bold text-[#173c32]">
           Lacak Status Laporan Anda
         </h2>
-        <p className="mt-1.5 text-xs sm:text-sm text-slate-500">
+        <p className="mt-1 text-xs sm:text-sm text-slate-500">
           Masukkan kode unik nomor tiket yang Anda dapatkan setelah mengirimkan aduan.
         </p>
 
         <form
           onSubmit={handleSearch}
-          className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+          className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 max-w-xl mx-auto"
         >
-          <label htmlFor="ticket-input" className="sr-only">
-            Nomor Tiket Laporan
-          </label>
           <input
-            id="ticket-input"
             type="text"
             value={ticketCode}
             onChange={(e) => setTicketCode(e.target.value)}
             placeholder="Contoh: SD-2026-001"
-            className="flex-1 rounded-lg bg-slate-100/90 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-[#0e8ae8] px-4 py-3 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0e8ae8]/20 transition"
+            aria-label="Nomor Tiket Laporan"
+            className="flex-1 rounded-lg border border-slate-200 bg-[#f9fbfa] px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#1b4d3e] focus:bg-white focus:outline-none"
           />
-
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0e8ae8] hover:bg-[#0b76c7] text-white text-xs sm:text-sm font-semibold px-5 py-3 transition-colors shrink-0 cursor-pointer"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#f39649] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#e28437] disabled:opacity-60 transition-colors cursor-pointer"
           >
-            <svg
-              className="w-4 h-4 shrink-0"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="M21 21l-4.35-4.35" />
-            </svg>
-            <span>Cari Laporan</span>
+            {/* <span>🔍</span> */}
+            {loading ? 'Mencari...' : 'Cari Laporan'}
           </button>
         </form>
 
-        {/* Hasil Pencarian Tiket */}
-        {result?.type === 'empty' && (
-          <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200/80 px-4 py-3 text-left text-xs sm:text-sm text-amber-800">
-            {result.message}
+        {errorMsg && (
+          <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs sm:text-sm text-rose-700">
+            {errorMsg}
           </div>
         )}
 
-        {result && result.type !== 'empty' && (
-          <div className="mt-5 rounded-xl bg-slate-50 border border-slate-200/80 p-4 sm:p-5 text-left">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        {report && (
+          <div className="mt-5 rounded-xl border border-slate-200 bg-[#f8faf9] p-4 sm:p-5 text-left">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  {result.data.code} • {result.data.category}
-                </p>
-                <h3 className="mt-0.5 text-sm sm:text-base font-bold text-slate-900">
-                  {result.data.title}
-                </h3>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Kode Tiket
+                </span>
+                <div className="text-base font-bold text-[#173c32]">
+                  {report.ticket_code || ticketCode.toUpperCase()}
+                </div>
               </div>
               <span
-                className={`inline-flex items-center w-fit rounded-full px-3 py-1 text-xs font-semibold ${result.data.badgeClass}`}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  STATUS_BADGE[report.status] || 'bg-slate-100 text-slate-700 border-slate-200'
+                }`}
               >
-                {result.data.status}
+                {report.status || 'Laporan Diterima'}
               </span>
             </div>
 
-            <p className="mt-2.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
-              {result.data.note}
-            </p>
-            <p className="mt-2 text-[11px] text-slate-400">
-              Terakhir diperbarui: {result.data.updatedAt}
-            </p>
+            <div className="mt-3 space-y-1.5 text-sm">
+              <div className="font-semibold text-slate-800">{report.title}</div>
+              <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
+                {report.description}
+              </p>
+              <div className="pt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
+                {report.category && <span>Kategori: {report.category}</span>}
+                {report.location && <span>Lokasi: {report.location}</span>}
+              </div>
+            </div>
+
+            {report.response_text && (
+              <div className="mt-3 rounded-lg bg-white border border-emerald-100 p-3 text-xs sm:text-sm">
+                <div className="font-semibold text-[#1b4d3e] mb-0.5">
+                  Tanggapan Perangkat Desa:
+                </div>
+                <p className="text-slate-700">{report.response_text}</p>
+              </div>
+            )}
           </div>
         )}
       </div>
