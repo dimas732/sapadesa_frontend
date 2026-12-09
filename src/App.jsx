@@ -8,6 +8,7 @@ import AboutSection from './components/about_section';
 import Footer from './components/footer_section';
 import LoginAdminPage from './components/login_admin_page';
 import { getAuthToken, getStoredUser, clearAuthSession } from './services/api';
+import DashboardAdmin from './components/dashboard_admin_page';
 
 function normalizePath(pathname) {
   const cleaned = String(pathname || '').replace(/\/+$/, '');
