@@ -1,82 +1,95 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import logo from '../assets/logo-sapadesa.png';
+import { apiRequest, clearAuthSession } from '../services/api';
+import ManageReportModal from './manage_file_report';
+import AdminPendudukPage from './admin_penduduk_page';
+
+const RAW_API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+const STATIC_BASE_URL = RAW_API_URL.replace(/\/api$/i, '');
 
 const CATEGORIES = [
+  'Infrastruktur',
   'Infrastruktur & Jalan',
   'Fasilitas Umum',
+  'Kebersihan dan Lingkungan',
   'Kebersihan & Lingkungan',
+  'Keamanan dan Ketertiban',
+  'Pelayanan Publik',
   'Pelayanan Administrasi',
+  'Kesehatan',
+  'Sosial dan Masyarakat',
   'Lainnya',
 ];
 
-// Lima data ini contoh. Angka statistik di dashboard mengikuti desain figma ya
-const INITIAL_REPORTS = [
-  {
-    id: 'SD-2026-001',
-    title: 'Jalan Berlubang di Dusun 02',
-    category: 'Infrastruktur & Jalan',
-    date: '01 Des 2026',
-    fullDate: '01 Desember 2026',
-    status: 'Masuk',
-    reporter: 'Ahmad Fauzi',
-    whatsapp: '081234567890',
-    location: 'Dusun 02, RT 03/RW 01, jalan menuju balai desa.',
-    description:
-      'Terdapat beberapa lubang pada ruas jalan di Dusun 02. Saat hujan, lubang terisi air dan menyulitkan warga yang melintas. Mohon dilakukan pemeriksaan dan perbaikan agar akses jalan kembali aman.',
-  },
-  {
-    id: 'SD-2026-002',
-    title: 'Lampu Jalan Mati',
-    category: 'Fasilitas Umum',
-    date: '30 Nov 2026',
-    fullDate: '30 November 2026',
-    status: 'Diproses',
-    reporter: 'Siti Aminah',
-    whatsapp: '081234567891',
-    location: 'Jalan utama Dusun 01, dekat pos ronda.',
-    description:
-      'Lampu penerangan jalan tidak berfungsi sehingga area sekitar menjadi gelap pada malam hari. Mohon dilakukan pengecekan dan perbaikan.',
-  },
-  {
-    id: 'SD-2026-003',
-    title: 'Sampah Menumpuk',
-    category: 'Kebersihan & Lingkungan',
-    date: '29 Nov 2026',
-    fullDate: '29 November 2026',
-    status: 'Selesai',
-    reporter: 'Rudi Hartono',
-    whatsapp: '081234567892',
-    location: 'Area tempat pembuangan sementara Dusun 03.',
-    description:
-      'Terdapat tumpukan sampah yang belum diangkut dan menimbulkan bau tidak sedap bagi warga sekitar. Mohon dilakukan pengangkutan dan pembersihan.',
-  },
-  {
-    id: 'SD-2026-004',
-    title: 'Saluran Air Tersumbat',
-    category: 'Infrastruktur & Jalan',
-    date: '28 Nov 2026',
-    fullDate: '28 November 2026',
-    status: 'Diproses',
-    reporter: 'Dewi Lestari',
-    whatsapp: '081234567893',
-    location: 'RT 02/RW 04, samping rumah Ketua RT.',
-    description:
-      'Saluran air tersumbat oleh endapan dan sampah sehingga aliran air tidak lancar. Kondisi ini berpotensi menyebabkan genangan ketika hujan.',
-  },
-  {
-    id: 'SD-2026-005',
-    title: 'Kerusakan Fasilitas Umum',
-    category: 'Fasilitas Umum',
-    date: '27 Nov 2026',
-    fullDate: '27 November 2026',
-    status: 'Masuk',
-    reporter: 'Agus Setiawan',
-    whatsapp: '081234567894',
-    location: 'Balai pertemuan warga Dusun 02.',
-    description:
-      'Salah satu fasilitas di balai pertemuan warga mengalami kerusakan dan perlu diperiksa agar dapat digunakan kembali.',
-  },
+const STATUS_OPTIONS = [
+  'Semua Status',
+  'Laporan Diterima',
+  'Sedang Diverifikasi',
+  'Dalam Tindak Lanjut',
+  'Selesai',
+  'Ditolak',
+  'Masuk',
+  'Diproses',
 ];
+
+function resolvePhotoUrl(photoUrl) {
+  if (!photoUrl) return null;
+  if (/^https?:\/\//i.test(photoUrl)) return photoUrl;
+  return `${STATIC_BASE_URL}${photoUrl.startsWith('/') ? '' : '/'}${photoUrl}`;
+}
+
+function formatDateShort(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatDateFull(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function normalizeReport(raw, index = 0) {
+  const ticketCode = raw.ticket_code || raw.id || `LAP-${index + 1}`;
+  const rawPhoto = raw.photos || raw.photo_url || null;
+  return {
+    key: String(raw.id ?? ticketCode ?? index),
+    id: String(raw.id ?? ticketCode),
+    ticketCode: String(ticketCode),
+    title: raw.title || 'Tanpa Judul',
+    category: raw.category || 'Lainnya',
+    date: formatDateShort(raw.created_at || raw.date),
+    fullDate: formatDateFull(raw.created_at || raw.fullDate || raw.date),
+    status: raw.status || 'Laporan Diterima',
+    reporter:
+      raw.reporter_name ||
+      raw.nama_lengkap ||
+      raw.reporter ||
+      (raw.nik ? `NIK ${raw.nik}` : 'Warga Desa'),
+    rtRw:
+      raw.rt || raw.rw
+        ? `RT ${raw.rt || '-'} / RW ${raw.rw || '-'}`
+        : '',
+    whatsapp: raw.whatsapp || '-',
+    location: raw.location || '-',
+    description: raw.description || '-',
+    photos: Array.isArray(rawPhoto)
+      ? rawPhoto.map(resolvePhotoUrl).filter(Boolean)
+      : resolvePhotoUrl(rawPhoto),
+    responseText: raw.response_text || '',
+  };
+}
 
 function Icon({ name, size = 20 }) {
   const common = {
@@ -104,6 +117,14 @@ function Icon({ name, size = 20 }) {
       <>
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
         <path d="M14 2v6h6M8 13h8M8 17h8" />
+      </>
+    ),
+    users: (
+      <>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
       </>
     ),
     incoming: (
@@ -137,7 +158,6 @@ function Icon({ name, size = 20 }) {
         <path d="m20 20-4-4" />
       </>
     ),
-    close: <path d="m18 6-12 12M6 6l12 12" />,
     chevron: <path d="m7 10 5 5 5-5" />,
     left: <path d="m15 18-6-6 6-6" />,
     right: <path d="m9 18 6-6-6-6" />,
@@ -154,7 +174,10 @@ function Icon({ name, size = 20 }) {
 
 function StatusBadge({ status }) {
   const styles = {
+    'Laporan Diterima': 'bg-[#fff0df] text-[#a85b08]',
     Masuk: 'bg-[#fff0df] text-[#a85b08]',
+    'Sedang Diverifikasi': 'bg-[#dceff8] text-[#17658a]',
+    'Dalam Tindak Lanjut': 'bg-[#e0e7ff] text-[#3730a3]',
     Diproses: 'bg-[#dceff8] text-[#17658a]',
     Selesai: 'bg-[#e8f3ec] text-[#285b45]',
     Ditolak: 'bg-[#fde8e7] text-[#a3342e]',
@@ -172,146 +195,69 @@ function StatusBadge({ status }) {
   );
 }
 
-function DetailReportModal({ report, onClose }) {
-  if (!report) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172a22]/35 p-3 backdrop-blur-[1px] sm:p-5"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="detail-report-title"
-        className="flex max-h-[92vh] w-full max-w-[820px] flex-col overflow-hidden rounded-[20px] border border-[#e8ece8] bg-white shadow-[0_24px_70px_rgba(15,35,27,0.22)]"
-      >
-        <header className="flex items-start justify-between gap-4 border-b border-[#edf0ed] px-6 py-5 sm:px-8">
-          <div>
-            <h3
-              id="detail-report-title"
-              className="text-xl font-bold text-[#194d3e] sm:text-2xl"
-            >
-              Detail Laporan
-            </h3>
-            <p className="mt-2 text-sm text-[#87928b]">
-              Informasi lengkap laporan warga
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup detail laporan"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e4eae5] bg-[#f8faf8] text-[#53645b] transition hover:bg-[#edf3ef]"
-          >
-            <Icon name="close" size={19} />
-          </button>
-        </header>
-
-        <div className="overflow-y-auto px-6 py-6 sm:px-8">
-          <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-            <h4 className="text-lg font-bold text-[#245445]">
-              Informasi Laporan
-            </h4>
-            <StatusBadge status={report.status} />
-          </div>
-
-          <div className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">
-            <div>
-              <p className="text-xs text-[#89938d]">Nomor Tiket</p>
-              <p className="mt-1.5 text-sm font-medium text-[#294d40]">
-                {report.id}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-[#89938d]">Judul Laporan</p>
-              <p className="mt-1.5 text-sm font-medium text-[#35443c]">
-                {report.title}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-[#89938d]">Kategori</p>
-              <p className="mt-1.5 text-sm font-medium text-[#35443c]">
-                {report.category}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-[#89938d]">Nama Pelapor</p>
-              <p className="mt-1.5 text-sm font-medium text-[#35443c]">
-                {report.reporter}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-[#89938d]">Nomor WhatsApp</p>
-              <p className="mt-1.5 text-sm font-medium text-[#35443c]">
-                {report.whatsapp}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-[#89938d]">Tanggal Laporan</p>
-              <p className="mt-1.5 text-sm font-medium text-[#35443c]">
-                {report.fullDate}
-              </p>
-            </div>
-          </div>
-
-          <div className="my-7 border-t border-[#e8ede9]" />
-
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h4 className="text-lg font-bold text-[#245445]">
-              Lokasi dan Deskripsi
-            </h4>
-          </div>
-
-          <div className="space-y-5">
-            <div>
-              <p className="text-xs text-[#89938d]">Lokasi laporan </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#45534c]">
-                {report.location}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-[#89938d]">Deskripsi laporan </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#45534c]">
-                {report.description}
-              </p>
-            </div>
-          </div>
-
-        </div>
-
-        <footer className="flex justify-end border-t border-[#edf0ed] bg-white px-6 py-4 sm:px-8">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-w-[88px] rounded-lg bg-[#194d3e] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#123d31]"
-          >
-            Tutup
-          </button>
-        </footer>
-      </section>
-    </div>
-  );
-}
-
-export default function DashboardAdmin({ user, onLogout, onGoHome }) {
-  const [reports, setReports] = useState(INITIAL_REPORTS);
+export default function DashboardAdmin({ user, onLogout, onGoHome, onBackToHome }) {
+  const [activeMenu, setActiveMenu] = useState('dashboard');
+  const [reports, setReports] = useState([]);
+  const [loadingReports, setLoadingReports] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua Status');
   const [categoryFilter, setCategoryFilter] = useState('Semua Kategori');
-  const [selectedReportId, setSelectedReportId] = useState(null);
+  const [selectedReportKey, setSelectedReportKey] = useState(null);
   const [showProfile, setShowProfile] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [page, setPage] = useState(1);
+
+  const handleGoHome = () => {
+    if (typeof onGoHome === 'function') onGoHome();
+    else if (typeof onBackToHome === 'function') onBackToHome();
+  };
+
+  const fetchReportsFromDb = useCallback(async () => {
+    setLoadingReports(true);
+    setFetchError('');
+    try {
+      const res = await apiRequest('/reports');
+      const rows = Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res)
+        ? res
+        : [];
+      setReports(rows.map((item, idx) => normalizeReport(item, idx)));
+    } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        clearAuthSession?.();
+        onLogout?.();
+        return;
+      }
+      setFetchError(err?.message || 'Gagal mengambil data laporan dari database.');
+    } finally {
+      setLoadingReports(false);
+    }
+  }, [onLogout]);
+
+  useEffect(() => {
+    fetchReportsFromDb();
+  }, [fetchReportsFromDb]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, categoryFilter]);
+
+  const categoryOptions = useMemo(() => {
+    const dynamicCats = reports.map((r) => r.category).filter(Boolean);
+    return Array.from(new Set([...CATEGORIES, ...dynamicCats]));
+  }, [reports]);
 
   const filteredReports = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
     return reports.filter((report) => {
       const matchesSearch =
-        report.id.toLowerCase().includes(keyword) ||
-        report.title.toLowerCase().includes(keyword);
+        !keyword ||
+        report.ticketCode.toLowerCase().includes(keyword) ||
+        report.title.toLowerCase().includes(keyword) ||
+        report.reporter.toLowerCase().includes(keyword);
       const matchesStatus =
         statusFilter === 'Semua Status' || report.status === statusFilter;
       const matchesCategory =
@@ -323,42 +269,72 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
   }, [reports, search, statusFilter, categoryFilter]);
 
   const selectedReport =
-    reports.find((report) => report.id === selectedReportId) || null;
+    reports.find((report) => report.key === selectedReportKey) || null;
 
-  // Angka ini mengikuti teks pada desain figma, bukan jumlah data contoh.
+  const summaryCounts = useMemo(() => {
+    const total = reports.length;
+    const masuk = reports.filter((r) =>
+      ['Laporan Diterima', 'Masuk'].includes(r.status)
+    ).length;
+    const diproses = reports.filter((r) =>
+      ['Sedang Diverifikasi', 'Dalam Tindak Lanjut', 'Diproses'].includes(
+        r.status
+      )
+    ).length;
+    const selesai = reports.filter((r) => r.status === 'Selesai').length;
+
+    return { total, masuk, diproses, selesai };
+  }, [reports]);
+
   const stats = [
     {
       label: 'Total Laporan',
-      value: 120,
+      value: summaryCounts.total,
       icon: 'file',
       color: 'bg-[#e9f3ed] text-[#205544]',
     },
     {
       label: 'Laporan Masuk',
-      value: 24,
+      value: summaryCounts.masuk,
       icon: 'incoming',
       color: 'bg-[#fff0df] text-[#a85b08]',
     },
     {
       label: 'Sedang Diproses',
-      value: 36,
+      value: summaryCounts.diproses,
       icon: 'clock',
       color: 'bg-[#dceff8] text-[#17658a]',
     },
     {
       label: 'Laporan Selesai',
-      value: 60,
+      value: summaryCounts.selesai,
       icon: 'check',
       color: 'bg-[#e9f3ed] text-[#205544]',
     },
   ];
 
-  const displayName = user?.name || user?.email || 'Budi Santoso';
-  const displayRole = user?.role || 'Administrator';
+  const displayName = user?.name || user?.nama_lengkap || user?.email || 'Perangkat Desa';
+  const displayRole = user?.role || 'admin';
   const pageSize = 5;
-  const displayReports = filteredReports.slice(0, pageSize);
-  const displayStart = displayReports.length ? 1 : 0;
-  const displayEnd = displayReports.length;
+  const totalFiltered = filteredReports.length;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * pageSize;
+  const displayReports = filteredReports.slice(startIndex, startIndex + pageSize);
+  const displayStart = displayReports.length ? startIndex + 1 : 0;
+  const displayEnd = startIndex + displayReports.length;
+
+  if (activeMenu === 'penduduk') {
+    return (
+      <AdminPendudukPage
+        user={user}
+        onLogout={onLogout}
+        onGoHome={onGoHome}
+        onBackToHome={onBackToHome}
+        onNavigateDashboard={() => setActiveMenu('dashboard')}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f5f7f4] text-[#263b34] md:flex">
@@ -385,22 +361,34 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
         <nav className="mt-4 space-y-2 px-4">
           <button
             type="button"
-            className="flex w-full items-center gap-4 rounded-xl bg-[#326b59] px-4 py-4 text-left text-sm font-semibold"
+            onClick={() => setActiveMenu('dashboard')}
+            className="flex w-full items-center gap-4 rounded-xl bg-[#326b59] px-4 py-4 text-left text-sm font-semibold cursor-pointer"
           >
             <Icon name="dashboard" size={21} />
             Dashboard
           </button>
           <button
             type="button"
-            onClick={() =>
-              document
-                .getElementById('data-laporan')
-                ?.scrollIntoView({ behavior: 'smooth' })
-            }
-            className="flex w-full items-center gap-4 rounded-xl px-4 py-4 text-left text-sm text-white/90 transition hover:bg-white/10"
+            onClick={() => {
+              setActiveMenu('dashboard');
+              setTimeout(() => {
+                document
+                  .getElementById('data-laporan')
+                  ?.scrollIntoView({ behavior: 'smooth' });
+              }, 0);
+            }}
+            className="flex w-full items-center gap-4 rounded-xl px-4 py-4 text-left text-sm text-white/90 transition hover:bg-white/10 cursor-pointer"
           >
             <Icon name="file" size={21} />
             Data Laporan
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveMenu('penduduk')}
+            className="flex w-full items-center gap-4 rounded-xl px-4 py-4 text-left text-sm text-white/90 transition hover:bg-white/10 cursor-pointer"
+          >
+            <Icon name="users" size={21} />
+            Data Penduduk
           </button>
         </nav>
 
@@ -408,7 +396,7 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
           <button
             type="button"
             onClick={() => setShowProfile((value) => !value)}
-            className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-white/10"
+            className="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-white/10 cursor-pointer"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#d4e5d9] text-sm font-bold text-[#194d3e]">
               {displayName.charAt(0).toUpperCase()}
@@ -424,15 +412,15 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
             <div className="mt-2 rounded-lg bg-[#123d31] p-2">
               <button
                 type="button"
-                onClick={onGoHome}
-                className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-white/10"
+                onClick={handleGoHome}
+                className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-white/10 cursor-pointer"
               >
                 Halaman Warga
               </button>
               <button
                 type="button"
                 onClick={onLogout}
-                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-200 hover:bg-white/10"
+                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-200 hover:bg-white/10 cursor-pointer"
               >
                 <Icon name="logout" size={16} />
                 Keluar
@@ -458,19 +446,30 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
           <div className="relative flex items-center gap-5">
             <button
               type="button"
+              onClick={fetchReportsFromDb}
+              disabled={loadingReports}
+              className="rounded-xl border border-[#e0e6e1] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#194d3e] hover:bg-gray-50 disabled:opacity-60 cursor-pointer"
+            >
+              {loadingReports ? 'Memuat...' : 'Muat Ulang'}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowNotifications((value) => !value)}
-              className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e0e6e1] bg-white text-[#365c4c] hover:bg-gray-50"
+              className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-[#e0e6e1] bg-white text-[#365c4c] hover:bg-gray-50 cursor-pointer"
               aria-label="Notifikasi"
             >
               <Icon name="bell" size={22} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-orange-400" />
+              {summaryCounts.masuk > 0 && (
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-orange-400" />
+              )}
             </button>
 
             {showNotifications && (
               <div className="absolute right-0 top-14 z-30 w-64 rounded-xl border border-gray-100 bg-white p-4 shadow-lg">
                 <p className="text-sm font-semibold">Notifikasi</p>
                 <p className="mt-2 text-xs text-gray-500">
-                  Ada 24 laporan yang menunggu pemeriksaan.
+                  Ada {summaryCounts.masuk} laporan baru yang menunggu pemeriksaan.
                 </p>
               </div>
             )}
@@ -488,6 +487,15 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
           </div>
         </header>
 
+        {fetchError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          >
+            {fetchError}
+          </div>
+        )}
+
         {/* STATISTICS */}
         <section className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map((stat) => (
@@ -504,7 +512,7 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
                 <p className="text-sm text-[#65736c]">{stat.label}</p>
               </div>
               <h3 className="mt-3 text-3xl font-bold text-[#194d3e]">
-                {stat.value}
+                {loadingReports ? '…' : stat.value}
               </h3>
             </div>
           ))}
@@ -521,7 +529,7 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
                 Daftar Laporan Warga
               </h3>
               <span className="rounded-full bg-[#eaf3ed] px-3 py-1.5 text-xs font-medium text-[#245445]">
-                120 laporan
+                {totalFiltered} laporan
               </span>
             </div>
 
@@ -537,7 +545,7 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
                     type="text"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Cari nomor tiket atau judul laporan..."
+                    placeholder="Cari nomor tiket, judul, atau nama pelapor..."
                     className="w-full bg-transparent text-sm outline-none placeholder:text-[#99a29d]"
                   />
                 </div>
@@ -552,11 +560,11 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
                   onChange={(event) => setStatusFilter(event.target.value)}
                   className="h-[53px] w-full rounded-lg border border-[#e3e9e4] bg-white px-4 text-sm outline-none focus:border-[#245445]"
                 >
-                  <option>Semua Status</option>
-                  <option>Masuk</option>
-                  <option>Diproses</option>
-                  <option>Selesai</option>
-                  <option>Ditolak</option>
+                  {STATUS_OPTIONS.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -570,7 +578,7 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
                   className="h-[53px] w-full rounded-lg border border-[#e3e9e4] bg-white px-4 text-sm outline-none focus:border-[#245445]"
                 >
                   <option>Semua Kategori</option>
-                  {CATEGORIES.map((category) => (
+                  {categoryOptions.map((category) => (
                     <option key={category} value={category}>
                       {category}
                     </option>
@@ -594,45 +602,56 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
                 </tr>
               </thead>
               <tbody>
-                {displayReports.map((report) => (
-                  <tr
-                    key={report.id}
-                    className="border-b border-[#edf0ed] hover:bg-[#fafcf9]"
-                  >
-                    <td className="whitespace-nowrap px-6 py-4 font-medium text-[#285344]">
-                      {report.id}
-                    </td>
-                    <td className="whitespace-nowrap px-6 py-4 font-medium text-[#35443c]">
-                      {report.title}
-                    </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-[#829088]">
-                      {report.category}
-                    </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-[#829088]">
-                      {report.date}
-                    </td>
-                    <td className="whitespace-nowrap px-6 py-4">
-                      <StatusBadge status={report.status} />
-                    </td>
-                    <td className="px-6 py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedReportId(report.id)}
-                        className="rounded-lg bg-[#194d3e] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#123d31]"
-                      >
-                        Detail
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-
-                {displayReports.length === 0 && (
+                {loadingReports ? (
                   <tr>
                     <td
                       colSpan="6"
                       className="px-6 py-12 text-center text-sm text-gray-500"
                     >
-                      Tidak ada laporan yang sesuai dengan pencarian.
+                      Memuat data laporan dari database...
+                    </td>
+                  </tr>
+                ) : (
+                  displayReports.map((report) => (
+                    <tr
+                      key={report.key}
+                      className="border-b border-[#edf0ed] hover:bg-[#fafcf9]"
+                    >
+                      <td className="whitespace-nowrap px-6 py-4 font-medium text-[#285344]">
+                        {report.ticketCode}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4 font-medium text-[#35443c]">
+                        {report.title}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4 text-[#829088]">
+                        {report.category}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4 text-[#829088]">
+                        {report.date}
+                      </td>
+                      <td className="whitespace-nowrap px-6 py-4">
+                        <StatusBadge status={report.status} />
+                      </td>
+                      <td className="px-6 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedReportKey(report.key)}
+                          className="rounded-lg bg-[#194d3e] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#123d31] cursor-pointer"
+                        >
+                          Detail
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+
+                {!loadingReports && displayReports.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan="6"
+                      className="px-6 py-12 text-center text-sm text-gray-500"
+                    >
+                      Tidak ada laporan yang sesuai dengan pencarian atau data di database masih kosong.
                     </td>
                   </tr>
                 )}
@@ -643,34 +662,29 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
           {/* PAGINATION DISPLAY */}
           <div className="flex flex-wrap items-center justify-between gap-4 p-6">
             <p className="text-xs text-[#87928b]">
-              Menampilkan {displayStart}–{displayEnd} dari 120 laporan
+              Menampilkan {displayStart}–{displayEnd} dari {totalFiltered} laporan
             </p>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled
+                disabled={currentPage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
                 aria-label="Halaman sebelumnya"
-                className="rounded-lg p-2 text-gray-400"
+                className="rounded-lg p-2 text-gray-600 hover:bg-gray-100 disabled:text-gray-300 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed"
               >
                 <Icon name="left" size={17} />
               </button>
+              <span className="h-9 min-w-9 rounded-lg bg-[#194d3e] px-3 text-sm font-semibold text-white inline-flex items-center justify-center">
+                {currentPage}
+              </span>
+              <span className="text-xs text-[#64746b]">dari {totalPages}</span>
               <button
                 type="button"
-                aria-current="page"
-                className="h-9 min-w-9 rounded-lg bg-[#194d3e] px-3 text-sm font-semibold text-white"
-              >
-                1
-              </button>
-              <span className="px-1 text-sm text-[#64746b]">2</span>
-              <span className="px-1 text-sm text-[#64746b]">3</span>
-              <span className="px-1 text-sm text-[#87928b]">...</span>
-              <span className="px-1 text-sm text-[#64746b]">24</span>
-              <button
-                type="button"
-                disabled
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 aria-label="Halaman berikutnya"
-                className="rounded-lg p-2 text-gray-400"
+                className="rounded-lg p-2 text-gray-600 hover:bg-gray-100 disabled:text-gray-300 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed"
               >
                 <Icon name="right" size={17} />
               </button>
@@ -685,9 +699,12 @@ export default function DashboardAdmin({ user, onLogout, onGoHome }) {
         </footer>
       </main>
 
-      <DetailReportModal
+      <ManageReportModal
         report={selectedReport}
-        onClose={() => setSelectedReportId(null)}
+        onClose={() => setSelectedReportKey(null)}
+        onUpdated={fetchReportsFromDb}
+        canDelete={String(user?.role || '').toLowerCase() === 'admin'}
+        onDeleteSuccess={fetchReportsFromDb}
       />
     </div>
   );

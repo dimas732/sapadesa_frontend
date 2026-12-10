@@ -1,15 +1,21 @@
 import { useState } from 'react';
 import logo from '../assets/logo-sapadesa.png';
-import { apiRequest, setAuthSession } from '../services/api';
+import { apiRequest, setAuthSession, clearAuthSession } from '../services/api';
 
 const BRAND = '#1b4d3e';
 const BRAND_DARK = '#13362b';
+const ALLOWED_ROLES = ['admin', 'kades', 'operator'];
 
-export default function LoginAdminPage({ onLogin }) {
+export default function LoginAdminPage({ onLogin, onBack, onClose }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  const handleBack = () => {
+    if (typeof onBack === 'function') onBack();
+    else if (typeof onClose === 'function') onClose();
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -23,6 +29,7 @@ export default function LoginAdminPage({ onLogin }) {
 
     setIsLoading(true);
     setErrorMsg('');
+
     try {
       const res = await apiRequest('/auth/login', {
         method: 'POST',
@@ -32,18 +39,24 @@ export default function LoginAdminPage({ onLogin }) {
         }),
       });
 
-      const authData = res?.data || res;
-      if (!authData?.token) {
+      const payload = res?.data || res;
+      const token = payload?.token || payload?.accessToken;
+      const user = payload?.user || payload?.admin || null;
+
+      if (!token) {
         throw new Error('Token autentikasi tidak diterima dari server.');
       }
 
-      setAuthSession({
-        token: authData.token,
-        user: authData.user,
-      });
+      const role = String(user?.role || '').toLowerCase();
+      if (role && !ALLOWED_ROLES.includes(role)) {
+        clearAuthSession?.();
+        throw new Error('Akun ini tidak memiliki akses ke halaman admin.');
+      }
+
+      setAuthSession({ token, user });
 
       if (typeof onLogin === 'function') {
-        await onLogin(authData);
+        await onLogin({ token, user, raw: res });
       }
     } catch (err) {
       setErrorMsg(
@@ -113,10 +126,21 @@ export default function LoginAdminPage({ onLogin }) {
         {/* Panel kanan: form login */}
         <main className="flex items-center justify-center px-6 py-12 sm:px-10 md:py-10">
           <div className="w-full max-w-[330px]">
-            {/* Brand ringkas, hanya tampil di layar kecil */}
-            <div className="mb-8 flex items-center gap-2.5 md:hidden">
-              <img src={logo} alt="Logo SapaDesa" width="36" height="36" className="h-9 w-9 rounded-lg object-cover" />
-              <span className="text-sm font-semibold text-[#173c32]">SapaDesa</span>
+            <div className="mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-2.5 md:hidden">
+                <img src={logo} alt="Logo SapaDesa" width="36" height="36" className="h-9 w-9 rounded-lg object-cover" />
+                <span className="text-sm font-semibold text-[#173c32]">SapaDesa</span>
+              </div>
+
+              {(onBack || onClose) && (
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  className="ml-auto text-xs font-medium text-[#66736f] hover:text-[#173c32] transition cursor-pointer"
+                >
+                  ← Kembali ke Beranda
+                </button>
+              )}
             </div>
 
             <div className="mb-5 flex h-[34px] w-[34px] items-center justify-center rounded-lg bg-[#e8f1ee] text-[#1b4d3e]">

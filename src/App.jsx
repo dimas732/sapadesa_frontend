@@ -7,19 +7,29 @@ import HowItWorksSection from './components/how_it_work_section';
 import AboutSection from './components/about_section';
 import Footer from './components/footer_section';
 import LoginAdminPage from './components/login_admin_page';
-import { getAuthToken, getStoredUser, clearAuthSession } from './services/api';
 import DashboardAdmin from './components/dashboard_admin_page';
+import AdminPendudukPage from './components/admin_penduduk_page';
+import { getAuthToken, getStoredUser, clearAuthSession } from './services/api';
+
+const ALLOWED_ROLES = ['admin', 'kades', 'operator'];
 
 function normalizePath(pathname) {
   const cleaned = String(pathname || '').replace(/\/+$/, '');
   return cleaned || '/';
 }
 
+function hasAllowedRole(user) {
+  const role = String(user?.role || '').toLowerCase();
+  return !role || ALLOWED_ROLES.includes(role);
+}
+
 function isLoginLocation(hash, pathname) {
   const path = normalizePath(pathname);
   return (
+    hash === '#/perangkat-desa/masuk' ||
     hash === '#/admin/login' ||
     hash === '#/auth/login' ||
+    path === '/perangkat-desa/masuk' ||
     path === '/admin/login' ||
     path === '/auth/login'
   );
@@ -27,11 +37,17 @@ function isLoginLocation(hash, pathname) {
 
 function isDashboardLocation(hash, pathname) {
   const path = normalizePath(pathname);
-  return hash === '#/admin/dashboard' || path === '/admin/dashboard';
+  return (
+    hash === '#/perangkat-desa/dashboard' ||
+    hash === '#/admin/dashboard' ||
+    path === '/perangkat-desa/dashboard' ||
+    path === '/admin/dashboard'
+  );
 }
 
 export default function App() {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [adminTab, setAdminTab] = useState('dashboard');
   const [locationState, setLocationState] = useState(() => ({
     hash: window.location.hash,
     pathname: window.location.pathname,
@@ -73,15 +89,30 @@ export default function App() {
     });
   };
 
+  // Shortcut tersembunyi (Ctrl + Alt + A) untuk membuka halaman login perangkat desa
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        navigateTo('/perangkat-desa/masuk');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const handleAdminLoginSuccess = (authData) => {
-    setAdminUser(authData?.user || getStoredUser());
-    navigateTo('/admin/dashboard');
+    const nextUser = authData?.user || getStoredUser();
+    setAdminUser(nextUser);
+    setAdminTab('dashboard');
+    navigateTo('/perangkat-desa/dashboard');
   };
 
   const handleAdminLogout = () => {
     clearAuthSession();
     setAdminUser(null);
-    navigateTo('/admin/login');
+    setAdminTab('dashboard');
+    navigateTo('/');
   };
 
   const scrollToSection = (id) => {
@@ -89,84 +120,72 @@ export default function App() {
   };
 
   if (isLoginLocation(locationState.hash, locationState.pathname)) {
-    return <LoginAdminPage onLogin={handleAdminLoginSuccess} />;
+    return (
+      <LoginAdminPage
+        onLogin={handleAdminLoginSuccess}
+        onBack={() => navigateTo('/')}
+      />
+    );
   }
 
   if (isDashboardLocation(locationState.hash, locationState.pathname)) {
     const token = getAuthToken();
-    if (!token) {
-      return <LoginAdminPage onLogin={handleAdminLoginSuccess} />;
+    const currentUser = adminUser || getStoredUser();
+
+    if (!token || !hasAllowedRole(currentUser)) {
+      return (
+        <LoginAdminPage
+          onLogin={handleAdminLoginSuccess}
+          onBack={() => navigateTo('/')}
+        />
+      );
+    }
+
+    if (adminTab === 'penduduk') {
+      return (
+        <AdminPendudukPage
+          user={currentUser}
+          onLogout={handleAdminLogout}
+          onBackToHome={() => navigateTo('/')}
+          onNavigateDashboard={() => setAdminTab('dashboard')}
+        />
+      );
     }
 
     return (
-      <div className="min-h-screen w-full bg-[#f8faf9] text-slate-900 p-6 sm:p-10">
-        <div className="mx-auto max-w-5xl rounded-2xl bg-white p-6 shadow-sm border border-slate-100">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <h1 className="text-xl font-bold text-[#173c32]">Dashboard Perangkat Desa</h1>
-              <p className="text-sm text-slate-600">
-                Masuk sebagai:{' '}
-                <span className="font-semibold">
-                  {adminUser?.name || adminUser?.email || 'Perangkat Desa'}
-                </span>{' '}
-                {adminUser?.role ? `(${adminUser.role})` : ''}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => navigateTo('/')}
-                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                Halaman Warga
-              </button>
-              <button
-                type="button"
-                onClick={handleAdminLogout}
-                className="rounded-lg bg-[#1b4d3e] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#164030] cursor-pointer"
-              >
-                Keluar
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-6 text-sm text-slate-600">
-            Sesi login aktif. Area ini siap kita isi dengan tabel laporan warga, pembaruan status/tanggapan, dan data penduduk.
-          </div>
-        </div>
-      </div>
+      <DashboardAdmin
+        user={currentUser}
+        onLogout={handleAdminLogout}
+        onBackToHome={() => navigateTo('/')}
+        onNavigatePenduduk={() => setAdminTab('penduduk')}
+      />
     );
   }
 
- // Jika tombol Lapor Sekarang diklik,
-// tampilkan halaman laporan secara full screen.
-if (isReportModalOpen) {
+  if (isReportModalOpen) {
+    return (
+      <CreateReportModal
+        isOpen={true}
+        onClose={() => setIsReportModalOpen(false)}
+      />
+    );
+  }
+
   return (
-    <CreateReportModal
-      isOpen={true}
-      onClose={() => setIsReportModalOpen(false)}
-    />
+    <div className="min-h-screen w-full bg-[#f8faf9] text-slate-900 flex flex-col">
+      <Navbar onOpenReport={() => setIsReportModalOpen(true)} />
+
+      <main className="flex-1 w-full">
+        <HeroSection
+          onCreateReport={() => setIsReportModalOpen(true)}
+          onCheckStatus={() => scrollToSection('lacak-status')}
+        />
+
+        <TrackReportSection />
+        <HowItWorksSection />
+        <AboutSection />
+        <Footer />
+      </main>
+    </div>
   );
 }
-
-// Halaman Beranda
-return (
-  <div className="min-h-screen w-full bg-[#f8faf9] text-slate-900 flex flex-col">
-    <Navbar
-      onOpenLogin={() => navigateTo('/admin/login')}
-      onOpenReport={() => setIsReportModalOpen(true)}
-    />
-
-    <main className="flex-1 w-full">
-      <HeroSection
-        onCreateReport={() => setIsReportModalOpen(true)}
-        onCheckStatus={() => scrollToSection('lacak-status')}
-      />
-
-      <TrackReportSection />
-      <HowItWorksSection />
-      <AboutSection />
-      <Footer />
-    </main>
-  </div>
-);  }

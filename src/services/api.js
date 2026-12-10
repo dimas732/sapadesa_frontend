@@ -1,4 +1,5 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const RAW_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_BASE_URL = String(RAW_BASE_URL).replace(/\/+$/, '');
 const TOKEN_KEY = 'sapadesa_admin_token';
 const USER_KEY = 'sapadesa_admin_user';
 
@@ -28,9 +29,13 @@ export function getStoredUser() {
 export async function apiRequest(endpoint, options = {}) {
   const token = getAuthToken();
   const isFormData = options.body instanceof FormData;
+  const hasBody = options.body !== undefined && options.body !== null;
+  const normalizedEndpoint = String(endpoint || '').startsWith('/')
+    ? endpoint
+    : `/${endpoint}`;
 
   const headers = {
-    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(!isFormData && hasBody ? { 'Content-Type': 'application/json' } : {}),
     ...(options.headers || {}),
   };
 
@@ -38,7 +43,7 @@ export async function apiRequest(endpoint, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const response = await fetch(`${API_BASE_URL}${normalizedEndpoint}`, {
     ...options,
     headers,
   });
@@ -52,8 +57,7 @@ export async function apiRequest(endpoint, options = {}) {
 
   if (!response.ok) {
     const message =
-      payload?.message ||
-      `Permintaan gagal (status ${response.status}).`;
+      payload?.message || `Permintaan gagal (status ${response.status}).`;
     const error = new Error(message);
     error.status = response.status;
     error.payload = payload;
