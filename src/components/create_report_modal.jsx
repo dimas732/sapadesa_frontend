@@ -165,7 +165,7 @@ export default function CreateReportModal({
       fd.append("whatsapp", whatsapp);
     }
     if (selectedFile) {
-      fd.append("photo", selectedFile);
+      fd.append("photos", selectedFile);
     }
 
     try {
@@ -188,7 +188,7 @@ export default function CreateReportModal({
           method: "POST",
           body: fd,
         });
-        result = res?.data || res;
+        result = res?.data?.data || res?.data || res;
       }
 
       setCreatedReport(result);
