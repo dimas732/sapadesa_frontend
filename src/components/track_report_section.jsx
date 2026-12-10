@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { apiRequest } from '../services/api';
 
+const RAW_API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+const STATIC_BASE_URL = RAW_API_URL.replace(/\/api$/i, '');
+
 const STATUS_BADGE = {
   'Laporan Diterima': 'bg-amber-50 text-amber-800 border-amber-200',
   'Sedang Diverifikasi': 'bg-sky-50 text-sky-800 border-sky-200',
@@ -8,6 +11,12 @@ const STATUS_BADGE = {
   Selesai: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   Ditolak: 'bg-rose-50 text-rose-800 border-rose-200',
 };
+
+function resolvePhotoUrl(photoUrl) {
+  if (!photoUrl) return null;
+  if (/^https?:\/\//i.test(photoUrl)) return photoUrl;
+  return `${STATIC_BASE_URL}${photoUrl.startsWith('/') ? '' : '/'}${photoUrl}`;
+}
 
 export default function TrackReportSection() {
   const [ticketCode, setTicketCode] = useState('');
@@ -22,7 +31,7 @@ export default function TrackReportSection() {
     setReport(null);
 
     if (!code) {
-      setErrorMsg('Masukkan kode tiket terlebih dahulu (contoh: SD-2026-001).');
+      setErrorMsg('Masukkan kode tiket terlebih dahulu (contoh: LD-20261206-1234).');
       return;
     }
 
@@ -36,6 +45,8 @@ export default function TrackReportSection() {
       setLoading(false);
     }
   };
+
+  const photoSrc = resolvePhotoUrl(report?.photos);
 
   return (
     <section id="lacak-status" className="relative z-20 px-4 sm:px-6 -mt-10">
@@ -55,7 +66,7 @@ export default function TrackReportSection() {
             type="text"
             value={ticketCode}
             onChange={(e) => setTicketCode(e.target.value)}
-            placeholder="Contoh: SD-2026-001"
+            placeholder="Contoh: LD-20261206-1234"
             aria-label="Nomor Tiket Laporan"
             className="flex-1 rounded-lg border border-slate-200 bg-[#f9fbfa] px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#1b4d3e] focus:bg-white focus:outline-none"
           />
@@ -64,7 +75,6 @@ export default function TrackReportSection() {
             disabled={loading}
             className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#f39649] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#e28437] disabled:opacity-60 transition-colors cursor-pointer"
           >
-            {/* <span>🔍</span> */}
             {loading ? 'Mencari...' : 'Cari Laporan'}
           </button>
         </form>
@@ -103,8 +113,27 @@ export default function TrackReportSection() {
               <div className="pt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
                 {report.category && <span>Kategori: {report.category}</span>}
                 {report.location && <span>Lokasi: {report.location}</span>}
+                {report.reporter_name && (
+                  <span>
+                    Pelapor: {report.reporter_name}
+                    {report.rt || report.rw ? ` (RT ${report.rt || '-'} / RW ${report.rw || '-'})` : ''}
+                  </span>
+                )}
               </div>
             </div>
+
+            {photoSrc && (
+              <div className="mt-3">
+                <div className="text-xs font-semibold text-slate-500 mb-1.5">
+                  Foto Bukti Laporan:
+                </div>
+                <img
+                  src={photoSrc}
+                  alt={`Foto bukti tiket ${report.ticket_code || ticketCode}`}
+                  className="max-h-64 w-full sm:w-auto rounded-xl border border-slate-200 object-cover bg-white"
+                />
+              </div>
+            )}
 
             {report.response_text && (
               <div className="mt-3 rounded-lg bg-white border border-emerald-100 p-3 text-xs sm:text-sm">
